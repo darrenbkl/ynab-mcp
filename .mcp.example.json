@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ynab": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/ynab-mcp/src/server.js",
+        "--plan-id",
+        "<YOUR_YNAB_PLAN_ID>"
+      ]
+    }
+  }
+}
