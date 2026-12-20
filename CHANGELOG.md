@@ -2,13 +2,9 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Added
-- `LICENSE` (MIT), `CHANGELOG.md`, and a README written for new users: setup, finding your plan id, Claude Code and Claude Desktop instructions, and a warning that the tools can write to and delete from your budget.
-- Repository, homepage and support links in `package.json` and `manifest.json`.
-
 ## [0.3.0] - 2026-12-20
+
+First public release.
 
 ### Changed
 - **Upgraded the `ynab` SDK from 4.1.0 to 5.1.0.** The YNAB API itself is still `v1`.
@@ -20,6 +16,8 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - `goal_frequency` (`monthly` / `weekly` / `yearly`) on `create_category` and `update_category`: set a recurring target's cadence through the API.
 - `hidden`, `categorization` (`history` / `fixed` / `none`) and `default_category_id` on `update_payee`.
 - New `delete_payee` tool, with an optional replacement payee that inherits the history.
+- `LICENSE` (MIT), `CHANGELOG.md`, and a README written for new users: setup, finding your plan id, Claude Code and Claude Desktop instructions, and a warning that the tools can write to and delete from your budget.
+- Repository, homepage and support links in `package.json` and `manifest.json`.
 - `npm run sync-manifest` (with `-- --check`), `npm run live-check` (read-only smoke test against the real API), a test that fails when `manifest.json` drifts from the code, and `UPGRADING.md`.
 
 ### Fixed
@@ -33,6 +31,5 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ### Added
 - First version: a stdio MCP server exposing every endpoint wrapper in `ynab` SDK 4.1.0 (47 tools), with the Personal Access Token read from the macOS Keychain, and an MCP Bundle (`.mcpb`) for Claude Desktop.
 
-[Unreleased]: https://github.com/darrenbkl/ynab-mcp/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/darrenbkl/ynab-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/darrenbkl/ynab-mcp/releases/tag/v0.2.0
