@@ -10,7 +10,15 @@ function log(...parts) {
   process.stderr.write(`[ynab-mcp] ${parts.join(" ")}\n`);
 }
 
+const MIN_NODE_MAJOR = 22; // ynab SDK 5.x requires Node 22+
+
 async function main() {
+  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  if (nodeMajor < MIN_NODE_MAJOR) {
+    log(`startup failed: Node ${process.version} is too old; ynab-mcp needs Node ${MIN_NODE_MAJOR} or later.`);
+    process.exit(1);
+  }
+
   let ctx;
   try {
     ctx = createLazyContext({ argv: process.argv.slice(2) });
@@ -21,10 +29,10 @@ async function main() {
 
   const tools = buildTools(ctx);
   const toolsByName = new Map(tools.map((t) => [t.name, t]));
-  log(`ready: plan_id=${ctx.config.plan_id} tools=${tools.length}`);
+  log(`ready: plan_id=${ctx.config.plan_id} tools=${tools.length} node=${process.version}`);
 
   const server = new Server(
-    { name: "ynab", version: "0.2.0" },
+    { name: "ynab", version: "0.3.0" },
     { capabilities: { tools: {} } }
   );
 

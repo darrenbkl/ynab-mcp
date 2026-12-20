@@ -5,6 +5,8 @@ const FREQUENCIES = Object.values(ynab.ScheduledTransactionFrequency);
 const CLEARED_STATUSES = Object.values(ynab.TransactionClearedStatus);
 const FLAG_COLORS = Object.values(ynab.TransactionFlagColor).filter(Boolean);
 const TRANSACTION_TYPES = ["unapproved", "uncategorized"];
+const GOAL_FREQUENCIES = Object.values(ynab.SaveCategoryGoalFrequencyEnum);
+const PAYEE_CATEGORIZATIONS = Object.values(ynab.PayeeCategorization);
 
 const planIdProp = {
   plan_id: {
@@ -26,6 +28,7 @@ const monthProp = {
 
 const transactionFilterProps = {
   since_date: { type: "string", description: "YYYY-MM-DD. Returns transactions on or after this date." },
+  until_date: { type: "string", description: "YYYY-MM-DD. Returns transactions on or before this date." },
   type: { type: "string", enum: TRANSACTION_TYPES, description: "Filter by status." },
   ...lastKnowledgeProp
 };
@@ -262,13 +265,56 @@ export function buildTools(ctx) {
     ),
     tool(
       "update_payee",
-      "Update a payee.",
-      { ...planIdProp, payee_id: { type: "string" }, payee: { type: "object" }, name: { type: "string" } },
+      "Update a payee: rename, hide, or set how its new transactions are categorized.",
+      {
+        ...planIdProp,
+        payee_id: { type: "string" },
+        payee: { type: "object", description: "Raw YNAB SavePayee payload." },
+        name: { type: "string" },
+        hidden: { type: "boolean", description: "Hide or unhide the payee." },
+        categorization: {
+          type: "string",
+          enum: PAYEE_CATEGORIZATIONS,
+          description:
+            "How new transactions for this payee are categorized: 'history' uses its recent category, " +
+            "'fixed' always uses default_category_id, 'none' leaves them uncategorized."
+        },
+        default_category_id: {
+          type: ["string", "null"],
+          description: "Category used when categorization is 'fixed'. null clears it."
+        }
+      },
       async (args = {}) => {
         requireArg(args, "payee_id");
-        const payee = args.payee ?? { name: args.name };
+        const payee =
+          args.payee ??
+          omitUndefined({
+            name: args.name,
+            hidden: args.hidden,
+            categorization: args.categorization,
+            default_category_id: args.default_category_id
+          });
         requirePayload(payee, "payee");
         const data = await unwrap(api.payees.updatePayee(resolvePlanId(args, ctx), args.payee_id, { payee }));
+        return textResult(data.payee);
+      },
+      ["payee_id"]
+    ),
+    tool(
+      "delete_payee",
+      "Delete a payee. Its transactions, scheduled transactions, rename rules and locations move to " +
+        "replacement_payee_id; without one they are left with no payee. Transfer, Starting Balance and " +
+        "balance adjustment payees cannot be deleted.",
+      {
+        ...planIdProp,
+        payee_id: { type: "string" },
+        replacement_payee_id: { type: "string", description: "Payee that inherits the deleted payee's history." }
+      },
+      async (args = {}) => {
+        requireArg(args, "payee_id");
+        const data = await unwrap(
+          api.payees.deletePayee(resolvePlanId(args, ctx), args.payee_id, args.replacement_payee_id)
+        );
         return textResult(data.payee);
       },
       ["payee_id"]
@@ -354,7 +400,7 @@ export function buildTools(ctx) {
 
     tool(
       "list_transactions",
-      "List transactions. Optionally filter by account_id, since_date, type, and server knowledge.",
+      "List transactions. Optionally filter by account_id, since_date, until_date, type, and server knowledge.",
       {
         ...planIdProp,
         account_id: { type: "string", description: "Restrict to one account." },
@@ -368,12 +414,13 @@ export function buildTools(ctx) {
                 planId,
                 args.account_id,
                 args.since_date,
+                args.until_date,
                 args.type,
                 args.last_knowledge_of_server
               )
             )
           : await unwrap(
-              api.transactions.getTransactions(planId, args.since_date, args.type, args.last_knowledge_of_server)
+              api.transactions.getTransactions(planId, args.since_date, args.until_date, args.type, args.last_knowledge_of_server)
             );
         return textResult(data.transactions);
       }
@@ -388,6 +435,7 @@ export function buildTools(ctx) {
           planId,
           args.account_id,
           args.since_date,
+          args.until_date,
           args.type,
           args.last_knowledge_of_server
         )
@@ -402,6 +450,7 @@ export function buildTools(ctx) {
           planId,
           args.category_id,
           args.since_date,
+          args.until_date,
           args.type,
           args.last_knowledge_of_server
         )
@@ -411,6 +460,7 @@ export function buildTools(ctx) {
         planId,
         args.payee_id,
         args.since_date,
+        args.until_date,
         args.type,
         args.last_knowledge_of_server
       )
@@ -420,6 +470,7 @@ export function buildTools(ctx) {
         planId,
         args.month,
         args.since_date,
+        args.until_date,
         args.type,
         args.last_knowledge_of_server
       )
@@ -673,7 +724,16 @@ function categorySchemaProps() {
     category_group_id: { type: "string" },
     goal_target_milliunits: { type: "integer" },
     goal_target_date: { type: "string" },
-    goal_needs_whole_amount: { type: "boolean" }
+    goal_needs_whole_amount: { type: "boolean" },
+    goal_frequency: {
+      type: "string",
+      enum: GOAL_FREQUENCIES,
+      description:
+        "Sets a recurring NEED target that repeats at this cadence, replacing any existing target. " +
+        "Requires goal_target_milliunits. 'yearly' also requires goal_target_date (next due date); " +
+        "'monthly' accepts an optional goal_target_date; 'weekly' cannot take goal_target_date. " +
+        "Omit to leave the current cadence unchanged."
+    }
   };
 }
 
@@ -685,7 +745,8 @@ function buildCategoryPayload(args) {
     category_group_id: args.category_group_id,
     goal_target: args.goal_target_milliunits,
     goal_target_date: args.goal_target_date,
-    goal_needs_whole_amount: args.goal_needs_whole_amount
+    goal_needs_whole_amount: args.goal_needs_whole_amount,
+    goal_frequency: args.goal_frequency
   });
 }
 

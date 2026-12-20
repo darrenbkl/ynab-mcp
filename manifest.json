@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "ynab-mcp",
   "display_name": "YNAB MCP",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local MCP server for the complete YNAB API exposed by the official ynab JavaScript SDK.",
   "long_description": "A local Model Context Protocol server for YNAB. It exposes the full set of endpoint wrappers available in the installed ynab JavaScript SDK over stdio, using a YNAB Personal Access Token stored in macOS Keychain.",
   "author": {
@@ -39,7 +39,7 @@
       "darwin"
     ],
     "runtimes": {
-      "node": ">=18.0.0"
+      "node": ">=22.0.0"
     }
   },
   "tools": [
@@ -117,7 +117,11 @@
     },
     {
       "name": "update_payee",
-      "description": "Update a payee."
+      "description": "Update a payee: rename, hide, or set how its new transactions are categorized."
+    },
+    {
+      "name": "delete_payee",
+      "description": "Delete a payee. Its transactions, scheduled transactions, rename rules and locations move to replacement_payee_id; without one they are left with no payee. Transfer, Starting Balance and balance adjustment payees cannot be deleted."
     },
     {
       "name": "list_payee_locations",
@@ -161,7 +165,7 @@
     },
     {
       "name": "list_transactions",
-      "description": "List transactions. Optionally filter by account_id, since_date, type, and server knowledge."
+      "description": "List transactions. Optionally filter by account_id, since_date, until_date, type, and server knowledge."
     },
     {
       "name": "list_transactions_by_account",

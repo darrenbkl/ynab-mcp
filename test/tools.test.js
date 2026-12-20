@@ -22,6 +22,7 @@ const EXPECTED_TOOLS = [
   "get_payee",
   "create_payee",
   "update_payee",
+  "delete_payee",
   "list_payee_locations",
   "get_payee_location",
   "list_payee_locations_by_payee",
@@ -105,6 +106,8 @@ function fakeResponse(namespace, method, args) {
       return { payee: { id: "payee-new", ...args[1].payee } };
     case "payees.updatePayee":
       return { payee: { id: args[1], ...args[2].payee } };
+    case "payees.deletePayee":
+      return { payee: { id: args[1], deleted: true } };
     case "payeeLocations.getPayeeLocations":
     case "payeeLocations.getPayeeLocationsByPayee":
       return { payee_locations: [{ id: "loc1" }] };
@@ -287,7 +290,8 @@ test("list_transactions routes account filter to account endpoint", async () => 
   });
 
   assert.equal(api.calls[0].method, "getTransactionsByAccount");
-  assert.deepEqual(api.calls[0].args, ["test-plan", "acc1", "2026-04-01", "unapproved", undefined]);
+  // SDK 5.x: (planId, accountId, sinceDate, untilDate, type, lastKnowledgeOfServer)
+  assert.deepEqual(api.calls[0].args, ["test-plan", "acc1", "2026-04-01", undefined, "unapproved", undefined]);
 });
 
 test("transaction list variants route to specific SDK endpoints", async () => {
@@ -303,12 +307,13 @@ test("transaction list variants route to specific SDK endpoints", async () => {
     await findTool(buildTools(ctx), toolName).handler({
       [idField]: idValue,
       since_date: "2026-04-01",
+      until_date: "2026-04-30",
       type: "uncategorized",
       last_knowledge_of_server: 12
     });
 
     assert.equal(api.calls[0].method, method);
-    assert.deepEqual(api.calls[0].args, ["test-plan", idValue, "2026-04-01", "uncategorized", 12]);
+    assert.deepEqual(api.calls[0].args, ["test-plan", idValue, "2026-04-01", "2026-04-30", "uncategorized", 12]);
   }
 });
 
@@ -411,4 +416,62 @@ test("get_budget_summary defaults month to current", async () => {
   const { ctx, api } = fakeCtx();
   await findTool(buildTools(ctx), "get_budget_summary").handler({});
   assert.deepEqual(api.calls[0].args, ["test-plan", "current"]);
+});
+
+test("list_transactions without account passes until_date before type", async () => {
+  const { ctx, api } = fakeCtx();
+  await findTool(buildTools(ctx), "list_transactions").handler({
+    since_date: "2026-12-01",
+    until_date: "2026-12-31",
+    type: "unapproved"
+  });
+
+  assert.equal(api.calls[0].method, "getTransactions");
+  assert.deepEqual(api.calls[0].args, ["test-plan", "2026-12-01", "2026-12-31", "unapproved", undefined]);
+});
+
+test("update_category passes goal_frequency through to the SDK", async () => {
+  const { ctx, api } = fakeCtx();
+  const tools = buildTools(ctx);
+  const tool = findTool(tools, "update_category");
+
+  assert.deepEqual(tool.inputSchema.properties.goal_frequency.enum, ["monthly", "weekly", "yearly"]);
+
+  await tool.handler({
+    category_id: "cat1",
+    goal_target_milliunits: 300000,
+    goal_target_date: "2027-01-05",
+    goal_frequency: "yearly"
+  });
+
+  assert.deepEqual(api.calls[0].args[2].category, {
+    goal_target: 300000,
+    goal_target_date: "2027-01-05",
+    goal_frequency: "yearly"
+  });
+});
+
+test("update_payee sends hidden, categorization and default_category_id", async () => {
+  const { ctx, api } = fakeCtx();
+  const tool = findTool(buildTools(ctx), "update_payee");
+
+  assert.deepEqual(tool.inputSchema.properties.categorization.enum, ["history", "fixed", "none"]);
+
+  await tool.handler({ payee_id: "payee1", categorization: "fixed", default_category_id: "cat-taxi" });
+  await tool.handler({ payee_id: "payee2", hidden: true, default_category_id: null });
+
+  assert.deepEqual(api.calls[0].args[2].payee, { categorization: "fixed", default_category_id: "cat-taxi" });
+  assert.deepEqual(api.calls[1].args[2].payee, { hidden: true, default_category_id: null });
+});
+
+test("delete_payee routes to SDK with optional replacement", async () => {
+  const { ctx, api } = fakeCtx();
+  const tool = findTool(buildTools(ctx), "delete_payee");
+
+  await tool.handler({ payee_id: "old", replacement_payee_id: "new" });
+  await tool.handler({ payee_id: "lonely" });
+
+  assert.deepEqual(api.calls[0].args, ["test-plan", "old", "new"]);
+  assert.deepEqual(api.calls[1].args, ["test-plan", "lonely", undefined]);
+  await assert.rejects(() => tool.handler({}), /payee_id/);
 });

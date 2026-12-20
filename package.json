@@ -1,6 +1,6 @@
 {
   "name": "ynab-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -13,6 +13,9 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "ynab": "^4.1.0"
+    "ynab": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

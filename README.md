@@ -2,6 +2,10 @@
 
 A local Model Context Protocol server for YNAB. It exposes live YNAB tools over stdio through the official `ynab` JavaScript SDK, including all endpoint wrappers available in the installed SDK.
 
+## Requirements
+
+Node.js 22 or later (required by `ynab` SDK 5.x). Claude Desktop runs the bundle on its built-in Node.js.
+
 ## Setup
 
 Install dependencies:
@@ -60,7 +64,7 @@ npm run bundle
 
 ## Tools
 
-This MCP exposes all endpoint wrappers available in the installed `ynab` SDK 4.1.0. It includes user, plan, account, category, payee, payee location, month, money movement, transaction, scheduled transaction, import, and deprecated bulk transaction endpoints.
+This MCP exposes all endpoint wrappers available in the installed `ynab` SDK 5.1.0. It includes user, plan, account, category, payee, payee location, month, money movement, transaction, scheduled transaction, import, and deprecated bulk transaction endpoints.
 
 - `get_user` - Get the authenticated YNAB user.
 - `list_plans` - List YNAB plans/budgets, optionally including accounts.
@@ -80,7 +84,8 @@ This MCP exposes all endpoint wrappers available in the installed `ynab` SDK 4.1
 - `list_payees` - List payees in the plan. Optional case-insensitive substring search on payee name.
 - `get_payee` - Get a single payee by id.
 - `create_payee` - Create a payee.
-- `update_payee` - Update a payee.
+- `update_payee` - Update a payee: rename, hide, or set how its new transactions are categorized.
+- `delete_payee` - Delete a payee. Its transactions, scheduled transactions, rename rules and locations move to replacement_payee_id; without one they are left with no payee. Transfer, Starting Balance and balance adjustment payees cannot be deleted.
 - `list_payee_locations` - List payee locations.
 - `get_payee_location` - Get a single payee location by id.
 - `list_payee_locations_by_payee` - List payee locations for a payee.
@@ -91,7 +96,7 @@ This MCP exposes all endpoint wrappers available in the installed `ynab` SDK 4.1
 - `list_money_movements_by_month` - List money movements for a month.
 - `list_money_movement_groups` - List money movement groups.
 - `list_money_movement_groups_by_month` - List money movement groups for a month.
-- `list_transactions` - List transactions. Optionally filter by account_id, since_date, type, and server knowledge.
+- `list_transactions` - List transactions. Optionally filter by account_id, since_date, until_date, type, and server knowledge.
 - `list_transactions_by_account` - List transactions for an account.
 - `list_transactions_by_category` - List transactions for a category.
 - `list_transactions_by_payee` - List transactions for a payee.
