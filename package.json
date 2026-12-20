@@ -1,6 +1,20 @@
 {
   "name": "ynab-mcp",
   "version": "0.3.0",
+  "description": "Local MCP server for the YNAB API, with the token kept in the macOS Keychain.",
+  "license": "MIT",
+  "author": "Darren Wedgwood",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/darrenbkl/ynab-mcp.git"
+  },
+  "homepage": "https://github.com/darrenbkl/ynab-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/darrenbkl/ynab-mcp/issues"
+  },
+  "os": [
+    "darwin"
+  ],
   "private": true,
   "type": "module",
   "bin": {

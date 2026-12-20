@@ -8,14 +8,14 @@ test("loads config from env", () => {
       YNAB_PLAN_ID: "plan-env",
       YNAB_API_BASE_URL: "https://example.test/v1",
       YNAB_KEYCHAIN_SERVICE: "ynab-custom",
-      YNAB_KEYCHAIN_ACCOUNT: "darren"
+      YNAB_KEYCHAIN_ACCOUNT: "example-account"
     }
   });
 
   assert.deepEqual(config, {
     api_base_url: "https://example.test/v1",
     token_keychain_service: "ynab-custom",
-    token_keychain_account: "darren",
+    token_keychain_account: "example-account",
     plan_id: "plan-env"
   });
 });

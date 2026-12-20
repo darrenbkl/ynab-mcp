@@ -1,75 +1,87 @@
 # YNAB MCP
 
-A local Model Context Protocol server for YNAB. It exposes live YNAB tools over stdio through the official `ynab` JavaScript SDK, including all endpoint wrappers available in the installed SDK.
+A local [Model Context Protocol](https://modelcontextprotocol.io) server for [YNAB](https://www.ynab.com). It gives Claude Code, Claude Desktop and other MCP clients live access to your budget (accounts, categories, goals, transactions, scheduled transactions, payees, months) through the official [`ynab` JavaScript SDK](https://github.com/ynab/ynab-sdk-js).
+
+- **Runs on your machine over stdio.** No hosted service, nothing to deploy.
+- **Your token stays in the macOS Keychain.** It is never written to a config file.
+- **Covers the whole YNAB API** that the installed SDK exposes: 48 tools, read and write.
+
+> Not affiliated with or endorsed by YNAB. "YNAB" is a trademark of YNAB LLC. Use of the YNAB API is subject to the YNAB API Terms of Service (see [api.ynab.com](https://api.ynab.com)).
+
+## ⚠️ Read this first
+
+These tools can **create, change and delete** data in your budget (transactions, categories, goals, payees). An AI client will call them when asked to, and sometimes when it decides to. Review write actions before approving them, and keep regular backups of your budget. A YNAB Personal Access Token grants **full access to your YNAB account**: treat it like a password.
 
 ## Requirements
 
-Node.js 22 or later (required by `ynab` SDK 5.x). Claude Desktop runs the bundle on its built-in Node.js.
-
-**Upgrading the SDK, adding tools or shipping a new bundle: see [UPGRADING.md](UPGRADING.md).**
-
-| Script | Does |
-|---|---|
-| `npm test` | Unit tests (no network) |
-| `npm run sync-manifest` | Rewrites the tool list in `manifest.json` + this README from the code (`-- --check` to verify only) |
-| `YNAB_PLAN_ID=<id> npm run live-check` | Read-only smoke test of the real server against the real YNAB API |
-| `npm run bundle` | Checks sync + tests, then builds a fresh `ynab-mcp.mcpb` |
+- **macOS.** The token is read from the macOS Keychain with the `security` command.
+- **Node.js 22 or later** (required by `ynab` SDK 5.x). Claude Desktop runs the bundle on its own built-in Node.js.
+- A **YNAB Personal Access Token**: in YNAB, go to **Account Settings → Developer Settings → New Token**.
 
 ## Setup
 
-Install dependencies:
-
 ```sh
+git clone https://github.com/darrenbkl/ynab-mcp.git
+cd ynab-mcp
 npm install
 ```
 
-Store your YNAB Personal Access Token in macOS Keychain. The default service name is `ynab-mcp`.
+Store your token in the Keychain (the default service name is `ynab-mcp`):
 
 ```sh
 security add-generic-password -a "$USER" -s ynab-mcp -w "<YNAB_PERSONAL_ACCESS_TOKEN>" -U
 ```
 
-## Run
+Find your **plan (budget) id**: open your budget at [app.ynab.com](https://app.ynab.com); the id is the long string in the URL, `https://app.ynab.com/<plan-id>/budget`. The YNAB API also accepts `last-used` in place of an id.
+
+## Use it
+
+### Claude Code
 
 ```sh
-npm start -- --plan-id <ynab-plan-id>
+claude mcp add ynab -s user -- node /absolute/path/to/ynab-mcp/src/server.js --plan-id <plan-id>
 ```
 
-Configuration can come from CLI flags or environment variables:
-
-- `--plan-id`, `YNAB_PLAN_ID`
-- `--api-base-url`, `YNAB_API_BASE_URL`
-- `--keychain-service`, `YNAB_KEYCHAIN_SERVICE`
-- `--keychain-account`, `YNAB_KEYCHAIN_ACCOUNT`
-
-## MCP Config
-
-For a project-scoped `.mcp.json`:
+Or in a project-scoped `.mcp.json` (see `.mcp.example.json`):
 
 ```json
 {
   "mcpServers": {
     "ynab": {
       "command": "node",
-      "args": [
-        "/absolute/path/to/ynab-mcp/src/server.js",
-        "--plan-id",
-        "<YOUR_YNAB_PLAN_ID>"
-      ]
+      "args": ["/absolute/path/to/ynab-mcp/src/server.js", "--plan-id", "<plan-id>"]
     }
   }
 }
 ```
 
-## MCP Bundle
+### Claude Desktop
 
-The distributable bundle is `ynab-mcp.mcpb`. It is a zip archive containing this server, bundled Node dependencies, and `manifest.json`.
+Build the bundle with `npm run bundle` (or download `ynab-mcp.mcpb` from the [Releases](https://github.com/darrenbkl/ynab-mcp/releases) page), then double-click it or drag it into **Settings → Extensions**. Fill in your plan id; leave the Keychain fields at their defaults. The first time it runs, macOS may ask whether `security` can read the Keychain item: choose **Always Allow**.
 
-Create or refresh it with:
+### Configuration
 
-```sh
-npm run bundle
-```
+Every setting can come from a CLI flag or an environment variable:
+
+| Flag | Environment variable | Default |
+|---|---|---|
+| `--plan-id` | `YNAB_PLAN_ID` | `default` |
+| `--keychain-service` | `YNAB_KEYCHAIN_SERVICE` | `ynab-mcp` |
+| `--keychain-account` | `YNAB_KEYCHAIN_ACCOUNT` | *(any account)* |
+| `--api-base-url` | `YNAB_API_BASE_URL` | `https://api.ynab.com/v1` |
+
+Tools also accept an optional `plan_id` argument to work on a different budget per call.
+
+## Development
+
+| Script | Does |
+|---|---|
+| `npm test` | Unit tests (no network) |
+| `npm run sync-manifest` | Rewrites the tool list in `manifest.json` and this README from the code (`-- --check` to verify only) |
+| `YNAB_PLAN_ID=<id> npm run live-check` | Read-only smoke test of the real server against the real YNAB API |
+| `npm run bundle` | Checks sync and tests, then builds a fresh `ynab-mcp.mcpb` (a zip of the server, its dependencies and `manifest.json`) |
+
+Upgrading the SDK, adding tools or shipping a new bundle: see [UPGRADING.md](UPGRADING.md). Changes by version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Tools
 
@@ -125,3 +137,7 @@ This MCP exposes all endpoint wrappers available in the installed `ynab` SDK 5.1
 - `bulk_create_transactions_deprecated` - Call the deprecated bulk transaction creation endpoint.
 
 Amounts use YNAB milliunits, so `-1230` means `-$1.23`.
+
+## License
+
+[MIT](LICENSE)

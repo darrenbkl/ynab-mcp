@@ -8,6 +8,12 @@
   "author": {
     "name": "Darren Wedgwood"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darrenbkl/ynab-mcp.git"
+  },
+  "homepage": "https://github.com/darrenbkl/ynab-mcp",
+  "support": "https://github.com/darrenbkl/ynab-mcp/issues",
   "license": "MIT",
   "privacy_policies": [
     "https://www.ynab.com/privacy-policy"
