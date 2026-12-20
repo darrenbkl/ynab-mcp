@@ -12,17 +12,36 @@ const DEFAULT_CONFIG = {
   plan_id: "default"
 };
 
+// Treat blank values and unresolved MCPB placeholders as "not set".
+// Claude Desktop passes an optional user_config field that was left empty
+// through as the literal text "${user_config.<name>}", which would otherwise
+// be used as a real value (e.g. a Keychain account that doesn't exist).
+function setting(value) {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = String(value).trim();
+  if (trimmed === "" || /^\$\{[^}]*\}$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
 export function loadConfig(options = {}) {
   const env = options.env ?? process.env;
   const args = parseArgs(options.argv ?? []);
+  const pick = (argValue, envValue, fallback) =>
+    setting(argValue) ?? setting(envValue) ?? fallback;
 
   return {
-    api_base_url: args.apiBaseUrl ?? env.YNAB_API_BASE_URL ?? DEFAULT_CONFIG.api_base_url,
-    token_keychain_service:
-      args.keychainService ?? env.YNAB_KEYCHAIN_SERVICE ?? DEFAULT_CONFIG.token_keychain_service,
-    token_keychain_account:
-      args.keychainAccount ?? env.YNAB_KEYCHAIN_ACCOUNT ?? DEFAULT_CONFIG.token_keychain_account,
-    plan_id: args.planId ?? env.YNAB_PLAN_ID ?? DEFAULT_CONFIG.plan_id
+    api_base_url: pick(args.apiBaseUrl, env.YNAB_API_BASE_URL, DEFAULT_CONFIG.api_base_url),
+    token_keychain_service: pick(
+      args.keychainService,
+      env.YNAB_KEYCHAIN_SERVICE,
+      DEFAULT_CONFIG.token_keychain_service
+    ),
+    token_keychain_account: pick(
+      args.keychainAccount,
+      env.YNAB_KEYCHAIN_ACCOUNT,
+      DEFAULT_CONFIG.token_keychain_account
+    ),
+    plan_id: pick(args.planId, env.YNAB_PLAN_ID, DEFAULT_CONFIG.plan_id)
   };
 }
 
@@ -79,12 +98,24 @@ async function readTokenFromKeychain(config) {
     if (!token) throw new Error("Keychain returned an empty YNAB token.");
     return token;
   } catch (error) {
-    if (error.code || error.stderr) {
-      throw new Error(
-        `No YNAB token found in macOS Keychain for service "${config.token_keychain_service}".`
-      );
+    if (!error.code && !error.stderr) throw error;
+
+    const where =
+      `service "${config.token_keychain_service}"` +
+      (config.token_keychain_account ? `, account "${config.token_keychain_account}"` : "");
+
+    // `security` exits 44 (errSecItemNotFound) when no matching item exists.
+    if (error.code === 44) {
+      throw new Error(`No YNAB token found in macOS Keychain for ${where}.`);
     }
-    throw error;
+
+    // Anything else (access denied, locked keychain, missing binary) is reported as-is,
+    // so a permissions problem isn't mistaken for a missing token.
+    const detail = String(error.stderr ?? "").trim() || error.message;
+    throw new Error(
+      `Could not read the YNAB token from macOS Keychain for ${where} ` +
+        `(security exit ${error.code}): ${detail}`
+    );
   }
 }
 

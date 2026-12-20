@@ -54,6 +54,38 @@ test("defaults to neutral Keychain service", () => {
   assert.equal(config.token_keychain_service, "ynab-mcp");
 });
 
+test("ignores unresolved MCPB placeholders and blank values", () => {
+  const config = loadConfig({
+    env: {
+      YNAB_PLAN_ID: "plan-env",
+      YNAB_KEYCHAIN_SERVICE: "  ",
+      YNAB_KEYCHAIN_ACCOUNT: "${user_config.keychain_account}",
+      YNAB_API_BASE_URL: "${user_config.api_base_url}"
+    }
+  });
+
+  assert.equal(config.plan_id, "plan-env");
+  assert.equal(config.token_keychain_service, "ynab-mcp");
+  assert.equal(config.token_keychain_account, null);
+  assert.equal(config.api_base_url, "https://api.ynab.com/v1");
+});
+
+test("names the account in the missing-token error", async () => {
+  const ctx = createLazyContext({
+    config: {
+      api_base_url: "https://example.test/v1",
+      token_keychain_service: "missing-test-service",
+      token_keychain_account: "missing-test-account",
+      plan_id: "plan-1"
+    }
+  });
+
+  await assert.rejects(
+    () => ctx.api.accounts.getAccounts("plan-1"),
+    /No YNAB token found .*account "missing-test-account"/
+  );
+});
+
 test("creates lazy context without reading Keychain until API use", async () => {
   const ctx = createLazyContext({
     config: {
