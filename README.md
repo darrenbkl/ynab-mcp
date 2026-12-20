@@ -6,6 +6,15 @@ A local Model Context Protocol server for YNAB. It exposes live YNAB tools over 
 
 Node.js 22 or later (required by `ynab` SDK 5.x). Claude Desktop runs the bundle on its built-in Node.js.
 
+**Upgrading the SDK, adding tools or shipping a new bundle: see [UPGRADING.md](UPGRADING.md).**
+
+| Script | Does |
+|---|---|
+| `npm test` | Unit tests (no network) |
+| `npm run sync-manifest` | Rewrites the tool list in `manifest.json` + this README from the code (`-- --check` to verify only) |
+| `YNAB_PLAN_ID=<id> npm run live-check` | Read-only smoke test of the real server against the real YNAB API |
+| `npm run bundle` | Checks sync + tests, then builds a fresh `ynab-mcp.mcpb` |
+
 ## Setup
 
 Install dependencies:

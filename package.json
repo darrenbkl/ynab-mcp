@@ -7,9 +7,11 @@
     "ynab-mcp": "src/server.js"
   },
   "scripts": {
-    "bundle": "zip -r ynab-mcp.mcpb manifest.json package.json package-lock.json README.md src node_modules -x '*.DS_Store'",
     "start": "node src/server.js",
-    "test": "node --no-warnings --test"
+    "test": "node --no-warnings --test",
+    "sync-manifest": "node scripts/sync-manifest.mjs",
+    "live-check": "node scripts/live-check.mjs",
+    "bundle": "node scripts/sync-manifest.mjs --check && npm test && rm -f ynab-mcp.mcpb && zip -qr ynab-mcp.mcpb manifest.json package.json package-lock.json README.md src node_modules -x '*.DS_Store'"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

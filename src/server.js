@@ -5,6 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createLazyContext } from "./context.js";
 import { buildTools } from "./tools.js";
+import { SERVER_NAME, SERVER_VERSION } from "./server-info.js";
 
 function log(...parts) {
   process.stderr.write(`[ynab-mcp] ${parts.join(" ")}\n`);
@@ -29,10 +30,10 @@ async function main() {
 
   const tools = buildTools(ctx);
   const toolsByName = new Map(tools.map((t) => [t.name, t]));
-  log(`ready: plan_id=${ctx.config.plan_id} tools=${tools.length} node=${process.version}`);
+  log(`ready: v${SERVER_VERSION} plan_id=${ctx.config.plan_id} tools=${tools.length} node=${process.version}`);
 
   const server = new Server(
-    { name: "ynab", version: "0.3.0" },
+    { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {} } }
   );
 
